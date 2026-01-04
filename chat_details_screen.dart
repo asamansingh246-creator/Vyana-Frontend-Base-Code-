@@ -1,0 +1,729 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+// Enhanced Chat Screen with Advanced Features
+class ChatScreen extends StatefulWidget {
+  final String chatName;
+  final bool isBusinessChat;
+
+  const ChatScreen(
+      {Key? key, required this.chatName, this.isBusinessChat = false})
+      : super(key: key);
+
+  @override
+  _ChatScreenState createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
+  final TextEditingController _messageController = TextEditingController();
+  late AnimationController _animationController;
+  bool _showQuickActions = false;
+  bool _isRecording = false;
+  bool _isSecretChat = false;
+  bool _isTemporaryChat = false;
+
+  List<Map<String, dynamic>> messages = [
+    {
+      'text': 'Hi! How are you doing?',
+      'isMe': false,
+      'time': '10:30 AM',
+      'type': 'text'
+    },
+    {
+      'text': 'I\'m good! Thanks for asking 😊',
+      'isMe': true,
+      'time': '10:32 AM',
+      'type': 'text'
+    },
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      duration: Duration(milliseconds: 300),
+      vsync: this,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: _buildEnhancedAppBar(),
+      backgroundColor: Color(0xFFF3E8FF),
+      body: Column(
+        children: [
+          // Chat Type Indicator
+          if (_isSecretChat || _isTemporaryChat) _buildChatTypeIndicator(),
+
+          // Messages Area
+          Expanded(
+            child: ListView.builder(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              itemCount: messages.length,
+              itemBuilder: (context, index) {
+                return _buildMessage(messages[index]);
+              },
+            ),
+          ),
+
+          // Quick Actions Panel
+          if (_showQuickActions) _buildQuickActionsPanel(),
+
+          // Input Area
+          _buildEnhancedInputArea(),
+        ],
+      ),
+    );
+  }
+
+  // Replace this method in your ChatScreen class
+  PreferredSizeWidget _buildEnhancedAppBar() {
+    return AppBar(
+      backgroundColor: Color(0xFF6D28D9),
+      iconTheme: IconThemeData(color: Colors.white),
+      title: Row(
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFEC4899), Color(0xFF14B8A6)],
+              ),
+              shape: BoxShape.circle,
+            ),
+            child: CircleAvatar(
+              radius: 18,
+              backgroundColor: Colors.transparent,
+              child: Icon(Icons.person, color: Colors.white, size: 18),
+            ),
+          ),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.chatName,
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  _isSecretChat
+                      ? '🔒 Secret Chat'
+                      : _isTemporaryChat
+                          ? '⏱️ Temporary Chat'
+                          : 'online',
+                  style: TextStyle(
+                    color: _isSecretChat
+                        ? Color(0xFFEC4899)
+                        : _isTemporaryChat
+                            ? Color(0xFF14B8A6)
+                            : Color(0xFF14B8A6),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        if (widget.isBusinessChat)
+          PopupMenuButton<String>(
+            icon: Icon(Icons.more_vert, color: Colors.white),
+            onSelected: _handleChatTypeSelection,
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'temporary',
+                child: Row(
+                  children: [
+                    Icon(Icons.timer, color: Color(0xFF14B8A6)),
+                    SizedBox(width: 8),
+                    Text('Enable Temporary Chat'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'secret',
+                child: Row(
+                  children: [
+                    Icon(Icons.security, color: Color(0xFFEC4899)),
+                    SizedBox(width: 8),
+                    Text('Enable Secret Chat'),
+                  ],
+                ),
+              ),
+            ],
+          )
+        else
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                  icon: Icon(Icons.videocam),
+                  onPressed: () => _showFeatureDemo('Video Call')),
+              IconButton(
+                  icon: Icon(Icons.call),
+                  onPressed: () => _showFeatureDemo('Voice Call')),
+              PopupMenuButton<String>(
+                icon: Icon(Icons.more_vert, color: Colors.white),
+                onSelected: _handleChatOptions,
+                itemBuilder: (context) => [
+                  PopupMenuItem(value: 'secret', child: Text('🔒 Secret Chat')),
+                  PopupMenuItem(
+                      value: 'vault', child: Text('🗄️ Access Vault')),
+                  PopupMenuItem(value: 'lock', child: Text('🔐 Lock Chat')),
+                  PopupMenuItem(
+                      value: 'disappearing',
+                      child: Text('⏰ Disappearing Messages')),
+                ],
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _buildChatTypeIndicator() {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: _isSecretChat
+          ? Color(0xFFEC4899).withOpacity(0.1)
+          : Color(0xFF14B8A6).withOpacity(0.1),
+      child: Row(
+        children: [
+          Icon(
+            _isSecretChat ? Icons.security : Icons.timer,
+            color: _isSecretChat ? Color(0xFFEC4899) : Color(0xFF14B8A6),
+            size: 16,
+          ),
+          SizedBox(width: 8),
+          Text(
+            _isSecretChat
+                ? '🔒 Secret Chat Active - Messages auto-delete in 24 hours'
+                : '⏱️ Temporary Chat - Session will expire in 1 hour',
+            style: TextStyle(
+              color: _isSecretChat ? Color(0xFFEC4899) : Color(0xFF14B8A6),
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMessage(Map<String, dynamic> message) {
+    return Align(
+      alignment: message['isMe'] ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+        padding: EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: message['isMe']
+              ? (_isSecretChat ? Color(0xFFEC4899) : Color(0xFF6D28D9))
+              : Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: _isSecretChat && message['isMe']
+              ? Border.all(color: Colors.red.withOpacity(0.3), width: 1)
+              : null,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.1),
+              blurRadius: 4,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: _buildMessageContent(message),
+      ),
+    );
+  }
+
+  Widget _buildMessageContent(Map<String, dynamic> message) {
+    switch (message['type']) {
+      case 'audio':
+        return _buildAudioMessage(message);
+      case 'location':
+        return _buildLocationMessage(message);
+      case 'file':
+        return _buildFileMessage(message);
+      case 'poll':
+        return _buildPollMessage(message);
+      case 'reminder':
+        return _buildReminderMessage(message);
+      default:
+        return Text(
+          message['text'],
+          style: TextStyle(
+            color: message['isMe'] ? Colors.white : Colors.black,
+          ),
+        );
+    }
+  }
+
+  Widget _buildAudioMessage(Map<String, dynamic> message) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.play_arrow,
+            color: message['isMe'] ? Colors.white : Color(0xFF6D28D9)),
+        SizedBox(width: 8),
+        Text(
+          '🎵 Audio message (0:${message['duration'] ?? '15'})',
+          style:
+              TextStyle(color: message['isMe'] ? Colors.white : Colors.black),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLocationMessage(Map<String, dynamic> message) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.location_on,
+                color: message['isMe'] ? Colors.white : Color(0xFF6D28D9)),
+            SizedBox(width: 8),
+            Text(
+              '📍 Location Shared',
+              style: TextStyle(
+                color: message['isMe'] ? Colors.white : Colors.black,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 4),
+        Text(
+          message['location'] ?? 'Koramangala, Bangalore',
+          style:
+              TextStyle(color: message['isMe'] ? Colors.white70 : Colors.grey),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFileMessage(Map<String, dynamic> message) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.attach_file,
+            color: message['isMe'] ? Colors.white : Color(0xFF6D28D9)),
+        SizedBox(width: 8),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '📎 ${message['fileName'] ?? 'document.pdf'}',
+              style: TextStyle(
+                color: message['isMe'] ? Colors.white : Colors.black,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              '${message['fileSize'] ?? '2.3'} MB',
+              style: TextStyle(
+                  color: message['isMe'] ? Colors.white70 : Colors.grey),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPollMessage(Map<String, dynamic> message) {
+    return Container(
+      width: 250,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '📊 ${message['question'] ?? 'Quick Poll'}',
+            style: TextStyle(
+              color: message['isMe'] ? Colors.white : Colors.black,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          SizedBox(height: 8),
+          ...['Option A', 'Option B']
+              .map(
+                (option) => Container(
+                  margin: EdgeInsets.only(bottom: 4),
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: (message['isMe']
+                        ? Colors.white.withOpacity(0.2)
+                        : Color(0xFF6D28D9).withOpacity(0.1)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    option,
+                    style: TextStyle(
+                      color: message['isMe'] ? Colors.white : Colors.black,
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReminderMessage(Map<String, dynamic> message) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.schedule,
+            color: message['isMe'] ? Colors.white : Color(0xFF6D28D9)),
+        SizedBox(width: 8),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '⏰ Reminder Set',
+              style: TextStyle(
+                color: message['isMe'] ? Colors.white : Colors.black,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              message['reminder'] ?? 'Meeting at 3 PM tomorrow',
+              style: TextStyle(
+                  color: message['isMe'] ? Colors.white70 : Colors.grey),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuickActionsPanel() {
+    return AnimatedContainer(
+      duration: Duration(milliseconds: 300),
+      height: _showQuickActions ? 200 : 0,
+      child: Container(
+        color: Colors.white,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(16),
+          child: Column(
+            children: [
+              // Must-Have Quick Actions
+              Text('Quick Actions',
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold, color: Color(0xFF6D28D9))),
+              SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _buildActionButton(Icons.photo_library, 'Gallery',
+                      Color(0xFF14B8A6), () => _handleGallery()),
+                  _buildActionButton(
+                      _isRecording ? Icons.stop : Icons.mic,
+                      _isRecording ? 'Stop' : 'Voice',
+                      Color(0xFFEC4899),
+                      () => _handleVoiceMessage()),
+                  _buildActionButton(Icons.contacts, 'Contact',
+                      Color(0xFF6D28D9), () => _handleContactShare()),
+                  _buildActionButton(Icons.location_on, 'Location',
+                      Colors.orange, () => _handleLocationShare()),
+                ],
+              ),
+              SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _buildActionButton(Icons.attach_file, 'File', Colors.green,
+                      () => _handleFileShare()),
+                  _buildActionButton(Icons.schedule, 'Reminder', Colors.purple,
+                      () => _handleReminder()),
+                  _buildActionButton(
+                      Icons.poll, 'Poll', Colors.blue, () => _handlePoll()),
+                  _buildActionButton(Icons.event, 'Calendar', Colors.red,
+                      () => _handleCalendarShare()),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionButton(
+      IconData icon, String label, Color color, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            padding: EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 24),
+          ),
+          SizedBox(height: 4),
+          Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[700])),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEnhancedInputArea() {
+    return Container(
+      padding: EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 8,
+            offset: Offset(0, -4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          // Plus Button
+          GestureDetector(
+            onTap: () => setState(() => _showQuickActions = !_showQuickActions),
+            child: Container(
+              padding: EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: _showQuickActions
+                    ? Color(0xFF6D28D9)
+                    : Color(0xFF6D28D9).withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Icon(
+                _showQuickActions ? Icons.close : Icons.add,
+                color: _showQuickActions ? Colors.white : Color(0xFF6D28D9),
+              ),
+            ),
+          ),
+          SizedBox(width: 8),
+
+          // Text Input
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Color(0xFFF3E8FF),
+                borderRadius: BorderRadius.circular(25),
+              ),
+              child: TextField(
+                controller: _messageController,
+                style: TextStyle(color: Color(0xFF1F2937)),
+                decoration: InputDecoration(
+                  hintText: _isSecretChat
+                      ? '🔒 Secret message...'
+                      : _isTemporaryChat
+                          ? '⏱️ Temporary message...'
+                          : 'Type a message...',
+                  border: InputBorder.none,
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  hintStyle: TextStyle(color: Color(0xFF9CA3AF)),
+                ),
+              ),
+            ),
+          ),
+
+          SizedBox(width: 8),
+
+          // Send Button
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFEC4899), Color(0xFF14B8A6)],
+              ),
+              shape: BoxShape.circle,
+            ),
+            child: FloatingActionButton.small(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              onPressed: _sendMessage,
+              child: Icon(Icons.send, color: Colors.white, size: 18),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Action Handlers
+  void _handleGallery() {
+    setState(() {
+      messages.add({
+        'text': '📷 Image from gallery',
+        'isMe': true,
+        'time': 'Now',
+        'type': 'image',
+      });
+    });
+    _showFeatureDemo('Gallery Upload');
+  }
+
+  void _handleVoiceMessage() {
+    setState(() {
+      _isRecording = !_isRecording;
+      if (!_isRecording) {
+        messages.add({
+          'text': 'Voice message',
+          'isMe': true,
+          'time': 'Now',
+          'type': 'audio',
+          'duration': '15',
+        });
+      }
+    });
+    _showFeatureDemo(_isRecording ? 'Recording...' : 'Voice message sent');
+  }
+
+  void _handleContactShare() {
+    setState(() {
+      messages.add({
+        'text': '👤 Contact: John Doe (+91 9876543210)',
+        'isMe': true,
+        'time': 'Now',
+        'type': 'contact',
+      });
+    });
+    _showFeatureDemo('Contact Shared');
+  }
+
+  void _handleLocationShare() {
+    setState(() {
+      messages.add({
+        'text': 'Location shared',
+        'isMe': true,
+        'time': 'Now',
+        'type': 'location',
+        'location': 'Koramangala, Bangalore',
+      });
+    });
+    _showFeatureDemo('Location Shared');
+  }
+
+  void _handleFileShare() {
+    setState(() {
+      messages.add({
+        'text': 'File shared',
+        'isMe': true,
+        'time': 'Now',
+        'type': 'file',
+        'fileName': 'presentation.pdf',
+        'fileSize': '2.3',
+      });
+    });
+    _showFeatureDemo('File Shared');
+  }
+
+  void _handleReminder() {
+    setState(() {
+      messages.add({
+        'text': 'Reminder created',
+        'isMe': true,
+        'time': 'Now',
+        'type': 'reminder',
+        'reminder': 'Meeting at 3 PM tomorrow',
+      });
+    });
+    _showFeatureDemo('Reminder Set');
+  }
+
+  void _handlePoll() {
+    setState(() {
+      messages.add({
+        'text': 'Poll created',
+        'isMe': true,
+        'time': 'Now',
+        'type': 'poll',
+        'question': 'Which time works better for the meeting?',
+      });
+    });
+    _showFeatureDemo('Poll Created');
+  }
+
+  void _handleCalendarShare() {
+    setState(() {
+      messages.add({
+        'text': '📅 Calendar Event: Team Meeting - Dec 15, 2024 at 3:00 PM',
+        'isMe': true,
+        'time': 'Now',
+        'type': 'calendar',
+      });
+    });
+    _showFeatureDemo('Calendar Event Shared');
+  }
+
+  void _handleChatTypeSelection(String type) {
+    setState(() {
+      if (type == 'temporary') {
+        _isTemporaryChat = !_isTemporaryChat;
+        _isSecretChat = false;
+      } else if (type == 'secret') {
+        _isSecretChat = !_isSecretChat;
+        _isTemporaryChat = false;
+      }
+    });
+    _showFeatureDemo(type == 'temporary'
+        ? 'Temporary Chat ${_isTemporaryChat ? 'Enabled' : 'Disabled'}'
+        : 'Secret Chat ${_isSecretChat ? 'Enabled' : 'Disabled'}');
+  }
+
+  void _handleChatOptions(String option) {
+    switch (option) {
+      case 'secret':
+        setState(() => _isSecretChat = !_isSecretChat);
+        _showFeatureDemo(
+            'Secret Chat ${_isSecretChat ? 'Enabled' : 'Disabled'}');
+        break;
+      case 'vault':
+        _showFeatureDemo('Vault Access - Demo Mode');
+        break;
+      case 'lock':
+        _showFeatureDemo('Chat Lock - Demo Mode');
+        break;
+      case 'disappearing':
+        _showFeatureDemo('Disappearing Messages - Demo Mode');
+        break;
+    }
+  }
+
+  void _sendMessage() {
+    if (_messageController.text.trim().isNotEmpty) {
+      setState(() {
+        messages.add({
+          'text': _messageController.text,
+          'isMe': true,
+          'time': 'Now',
+          'type': 'text',
+        });
+      });
+      _messageController.clear();
+      setState(() => _showQuickActions = false);
+    }
+  }
+
+  void _showFeatureDemo(String feature) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$feature - Demo Mode'),
+        backgroundColor: Color(0xFF6D28D9),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
+}
